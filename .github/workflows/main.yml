@@ -15,7 +15,10 @@ jobs:
       - name: Extract ZIP
         run: |
           unzip -o internet-cutter.zip -d project/
-          ls -la project/
+          ROOT=$(dirname "$(find project -name settings.gradle | head -1)")
+          echo "ROOT=$ROOT" >> $GITHUB_ENV
+          echo "Project root: $ROOT"
+          ls -la "$ROOT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -23,9 +26,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Build APK
         run: |
-          cd project
+          cd "$ROOT"
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            mkdir -p /tmp/wrapgen
+            (cd /tmp/wrapgen && gradle wrapper --gradle-version 8.7)
+            mkdir -p gradle/wrapper
+            cp /tmp/wrapgen/gradle/wrapper/gradle-wrapper.jar gradle/wrapper/
+          fi
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
         env:
@@ -35,4 +49,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: internet-cutter-debug
-          path: project/app/build/outputs/apk/debug/*.apk
+          path: project/**/app/build/outputs/apk/debug/*.apk
